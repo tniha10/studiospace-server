@@ -3,7 +3,10 @@ import { MongoClient } from "mongodb";
 import { env } from "../config/env.js";
 
 // One client is shared by our routes and by the BetterAuth MongoDB adapter.
-const client = new MongoClient(env.mongodbUri);
+const client = new MongoClient(env.mongodbUri, {
+  // Fail requests after 10s (default 30s) while the database is unreachable.
+  serverSelectionTimeoutMS: 10000,
+});
 
 const db = client.db(env.mongodbDb);
 

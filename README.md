@@ -158,5 +158,5 @@ the upload route is tested for its intended `503 UPLOAD_NOT_CONFIGURED` response
 - Uploads require `IMGBB_API_KEY`; without it the route returns a clear `503`.
   The frontend also accepts a pasted image URL.
 - `/api/health` returns `200` with `database: "disconnected"` when MongoDB is
-  unreachable. Startup still fails fast if the initial database connection
-  cannot be made.
+  unreachable. The server stays up and retries the connection with backoff if
+  the database cannot be reached at startup.

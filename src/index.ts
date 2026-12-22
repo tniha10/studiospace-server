@@ -42,18 +42,38 @@ app.use("/api/uploads", uploadsRouter);
 app.use(notFoundHandler);
 app.use(errorHandler);
 
-async function startServer(): Promise<void> {
-  await connectToDatabase();
-
-  app.listen(env.port, () => {
-    console.log(`[server] listening on http://localhost:${env.port}`);
-    console.log(`[auth]   public base URL ${env.betterAuthUrl}`);
-  });
+// Retry instead of exiting: a short database or network outage should not
+// take the whole server down.
+async function connectWithRetry(delayMs = 2000): Promise<void> {
+  try {
+    await connectToDatabase();
+  } catch (error) {
+    console.error(
+      `[db] connection failed, retrying in ${delayMs / 1000}s:`,
+      error instanceof Error ? error.message : error
+    );
+    setTimeout(
+      () => void connectWithRetry(Math.min(delayMs * 2, 30000)),
+      delayMs
+    );
+  }
 }
 
-startServer().catch((error) => {
-  console.error("[server] failed to start:", error);
-  process.exit(1);
+// A stray rejected promise (for example inside a library) is logged
+// instead of crashing the process.
+process.on("unhandledRejection", (reason) => {
+  console.error("[server] unhandled rejection:", reason);
+});
+
+app.listen(env.port, (error) => {
+  if (error) {
+    console.error("[server] failed to start:", error);
+    process.exit(1);
+  }
+
+  console.log(`[server] listening on http://localhost:${env.port}`);
+  console.log(`[auth]   public base URL ${env.betterAuthUrl}`);
+  void connectWithRetry();
 });
 
 export { app };
